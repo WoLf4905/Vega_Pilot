@@ -45,16 +45,23 @@ UART1 is temporarily used for GPS because UART2 wiring did not produce data.
 UART0 remains the test MAVLink link. UART2 is temporarily reserved for the
 telemetry radio. The final mapping will swap UART1/UART2.
 
-## In progress / next
+## Host-validated, hardware pending
 
-### Layer 1 bus foundation
+### I2C bus foundation
 
-1. Timeout-bounded I²C0/I²C1 controller
-2. I²C bus scan and recovery tests
-3. MPU6050 on I²C0 with data-ready GPIO
-4. IST8310 on I²C1
-5. Generic SPI transaction layer
-6. AT25SF161 calibration-record storage
+- Timeout-bounded I2C0/I2C1 controller with 16-byte transfers
+- Host simulation of ACK/NACK, FIFO, register-pointer, timeout, and recovery
+- Hardware bus-scan image and MAVLink reporting tool
+- I2C hardware scan and stuck-bus recovery not yet characterized
+
+## Next
+
+### Sensor drivers
+
+1. MPU6050 on I2C0 with data-ready GPIO
+2. IST8310 on I2C1
+3. Generic SPI transaction layer
+4. AT25SF161 calibration-record storage
 
 ### Sensor processing
 

@@ -2,9 +2,9 @@
 
 Bare-metal RV32 firmware for the C-DAC ARIES V3 / THEJAS32 platform. The
 current application provides bounded cooperative UART0 RX/TX, periodic
-HEARTBEAT messages, PING responses, and transport diagnostics. It is
-the hardened platform baseline for the planned sensor and navigation layers;
-it is not yet a flight controller.
+HEARTBEAT messages, PING responses, transport diagnostics, and a configured
+u-blox M9N GPS service. It is the hardened platform baseline for the planned
+sensor and navigation layers; it is not yet a flight controller.
 
 Project documentation:
 
@@ -19,6 +19,8 @@ Project documentation:
 - Firmware load address: `0x202000`
 - MAVLink UART: UART0 at 115200 baud
 - GPS: CUAV NEO 3 / u-blox M9N on temporary UART1 mapping
+- IMU: InvenSense MPU6050 planned on I2C0, address `0x68`
+- Magnetometer: IST8310 in the NEO 3 planned on I2C1, address `0x0E`
 - Timer0: one-second periodic application tick
 - MAVLink dialect: `common`, MAVLink 2
 
@@ -49,7 +51,8 @@ make test
 The host suite performs randomized ring-buffer wrap/overflow stress and tests
 the generic three-UART service, MAVLink dispatch and transport, CRC rejection,
 parser reinitialization, UBX framing, NAV-PVT decoding, M9N configuration and
-recovery, bounded processing, handler-table limits, and queue saturation.
+recovery, bounded processing, handler-table limits, queue saturation, and the
+timeout-bounded I2C transaction state machine.
 
 ## Hardware stress tests
 
@@ -119,6 +122,39 @@ tools/.venv/bin/python tools/read_gps.py \
 ```
 
 Add `--require-fix` only when the antenna has a clear view of the sky.
+
+## I2C bus foundation
+
+Layer 1 now has a timeout-bounded controller for I2C0 and I2C1. Both buses use
+the VEGA FIFO controller at 100 kHz by default, support 10 kHz to 1 MHz SCL
+configuration, limit a single transfer to the 16-byte FIFO depth, and return
+explicit NACK, timeout, oversize, and not-initialized results. Every wait is
+bounded by the 64-bit cycle timebase, so a missing sensor cannot hang the main
+loop.
+
+Host tests simulate acknowledge, NACK, FIFO, register-pointer, timeout, and
+recovery behavior. The hardware foundation is exercised by a dedicated scanner
+image that probes every 7-bit address on both buses and reports each device and
+bus counters over MAVLink:
+
+```sh
+make i2c-scan
+# Deliberately flash build/i2c_scan.bin, then:
+tools/.venv/bin/python tools/scan_i2c.py \
+  --port /dev/ttyUSB0 --baud 115200 --duration 15
+```
+
+Expected devices when the sensors are connected:
+
+| Bus | Device | Address |
+|---|---|---:|
+| I2C0 | MPU6050 | `0x68` |
+| I2C1 | IST8310 (inside NEO 3) | `0x0E` |
+
+Use `--require-device I2C0:0x68 --require-device I2C1:0x0E` in the tool to make
+the run fail unless both are present. The scanner repeats every five seconds,
+so it is safe to start the tool after the board has booted. Reflash
+`build/firmware.bin` after scanning.
 
 ## Flashing
 

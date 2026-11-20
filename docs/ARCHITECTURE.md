@@ -100,6 +100,34 @@ Final intended mapping after UART2 wiring is resolved:
 
 `board_config.h` is the single source of mapping and baud configuration.
 
+## I2C architecture
+
+`i2c.c` implements a timeout-bounded transaction engine for the two VEGA I2C
+controllers. `i2c_hw.c` contains the only direct MMIO access, which also allows
+the transaction state machine to be tested against a simulated controller on
+the host.
+
+```text
+device driver (future MPU6050 / IST8310)
+  ↓ i2c_write_read / i2c_write / i2c_read / i2c_probe
+transaction engine: START, address, FIFO, NACK, STOP
+  ↓ bounded by timebase_micros()
+i2c_hw: byte-wide controller registers
+```
+
+Properties:
+
+- 16-byte maximum transfer, matching the hardware FIFOs
+- 100 kHz default, 400 kHz fast mode, 10 kHz to 1 MHz accepted
+- Explicit NACK, timeout, oversize, and uninitialized results
+- No interrupt use; bounded polling consistent with the UART policy
+- `i2c_recover()` aborts a transfer, flushes the FIFO, and restores timing
+- Separate counters for NACKs, timeouts, bytes, probes, and recoveries
+
+Register reads perform a write phase followed by a read phase with a STOP
+between them, matching the VEGA SDK sequence used by its sensor examples.
+Repeated-START support will be characterized before high-rate sensor use.
+
 ## MAVLink path
 
 ```text

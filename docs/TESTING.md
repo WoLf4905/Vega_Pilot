@@ -25,6 +25,10 @@ Coverage includes:
 - M9N configuration ACK sequence
 - Early NAV-PVT during configuration
 - Baud switch and recovery scan
+- I2C timing-register calculation
+- I2C register write, read, and write-then-read semantics
+- I2C address probe, NACK isolation, oversize rejection
+- I2C timeout detection and recovery
 
 Host code is compiled with warnings as errors. Sanitizer tests use ASan and
 UBSan.
@@ -69,6 +73,22 @@ UART errors: 0
 The indoor GPS test had no fix. Outdoor fix, accuracy, reacquisition, antenna
 disconnect, and RF interference tests remain.
 
+## I2C scanner procedure
+
+```sh
+make i2c-scan
+# flash build/i2c_scan.bin explicitly
+tools/.venv/bin/python tools/scan_i2c.py \
+  --port /dev/ttyUSB0 --baud 115200 --duration 15 \
+  --require-device I2C0:0x68 --require-device I2C1:0x0E
+```
+
+The scanner probes all 7-bit addresses on both buses every five seconds. Record
+the reported `I2C0_FOUND`, `I2C1_FOUND`, `I2C_NACK`, and `I2C_TO` counters.
+`I2C_TO` must be zero; NACKs are expected for unpopulated addresses. Repeat
+with the MPU6050 and magnetometer disconnected to verify NACK-only behavior,
+then reflash `build/firmware.bin`.
+
 ## Test utilities
 
 | Tool | Purpose |
@@ -78,6 +98,7 @@ disconnect, and RF interference tests remain.
 | `mavlink_stress_test.py` | Full-duplex valid/corrupt traffic stress |
 | `read_transport_stats.py` | Firmware diagnostics |
 | `read_gps.py` | GPS state/rate/fix validation |
+| `scan_i2c.py` | I2C scanner result display and required-device check |
 | `uart_stress_test.py` | Raw binary echo test image |
 
 ## Required future gates

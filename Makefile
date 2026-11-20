@@ -122,9 +122,10 @@ HOST_TRANSPORT_TEST = $(HOST_BUILD)/test_mavlink_transport
 HOST_SERIAL_TEST  = $(HOST_BUILD)/test_serial_port
 HOST_UBX_TEST     = $(HOST_BUILD)/test_ubx_protocol
 HOST_GPS_TEST     = $(HOST_BUILD)/test_gps_service
+HOST_I2C_TEST     = $(HOST_BUILD)/test_i2c
 HOST_TESTS        = $(HOST_RING_TEST) $(HOST_MAVLINK_TEST) \
 	$(HOST_TRANSPORT_TEST) $(HOST_SERIAL_TEST) $(HOST_UBX_TEST) \
-	$(HOST_GPS_TEST)
+	$(HOST_GPS_TEST) $(HOST_I2C_TEST)
 
 UART_LOOPBACK_OBJECT = $(BUILD)/test_uart_loopback_main.o
 UART_LOOPBACK_ELF    = $(BUILD)/uart_loopback.elf
@@ -141,6 +142,11 @@ SERIAL_LOOPBACK_ELF    = $(BUILD)/serial_loopback.elf
 SERIAL_LOOPBACK_BIN    = $(BUILD)/serial_loopback.bin
 SERIAL_LOOPBACK_MAP    = $(BUILD)/serial_loopback.map
 
+I2C_SCAN_OBJECT = $(BUILD)/test_i2c_scan_main.o
+I2C_SCAN_ELF    = $(BUILD)/i2c_scan.elf
+I2C_SCAN_BIN    = $(BUILD)/i2c_scan.bin
+I2C_SCAN_MAP    = $(BUILD)/i2c_scan.map
+
 PORT ?= /dev/ttyUSB0
 VEGA_FLASHER_DIR = $(CURDIR)/arduino/packages/vega/tools/vegaflasher/002
 VEGA_XMODEM_DIR  = $(CURDIR)/arduino/packages/vega/tools/vegaxmodem/002
@@ -151,7 +157,7 @@ VEGA_UART_RESET  = $(VEGA_XMODEM_DIR)/reset
 
 .PHONY: all check-tools clean flash flash-vega flash-xmodem size \
 	disassemble symbols readelf test test-sanitize test-python uart-loopback \
-	mavlink-polling-test serial-loopback
+	mavlink-polling-test serial-loopback i2c-scan
 
 all: check-tools $(ELF) $(BIN)
 
@@ -175,6 +181,9 @@ $(MAVLINK_POLL_OBJECT): tests/target/mavlink_polling_main.c include/mavlink_prot
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 $(SERIAL_LOOPBACK_OBJECT): tests/target/serial_loopback_main.c include/serial_port.h include/board_config.h | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(I2C_SCAN_OBJECT): tests/target/i2c_scan_main.c include/i2c.h include/mavlink_protocol.h include/mavlink_transport.h | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 $(ELF): $(OBJECTS) $(LINKER) | $(BUILD)
@@ -225,6 +234,26 @@ $(SERIAL_LOOPBACK_BIN): $(SERIAL_LOOPBACK_ELF)
 
 serial-loopback: check-tools $(SERIAL_LOOPBACK_BIN)
 	@echo "Built three-port serial echo image: $(SERIAL_LOOPBACK_BIN)"
+
+$(I2C_SCAN_ELF): $(BUILD)/interrupt_entry.o $(BUILD)/start.o \
+		$(BUILD)/interrupt.o $(BUILD)/timebase.o $(BUILD)/i2c.o \
+		$(BUILD)/i2c_hw.o $(BUILD)/mavlink_protocol.o \
+		$(BUILD)/mavlink_transport.o $(BUILD)/serial_port.o \
+		$(BUILD)/ring_buffer.o $(BUILD)/uart.o $(I2C_SCAN_OBJECT) \
+		$(LINKER) | $(BUILD)
+	$(CC) $(subst $(MAP),$(I2C_SCAN_MAP),$(LDFLAGS)) \
+		$(BUILD)/interrupt_entry.o $(BUILD)/start.o $(BUILD)/interrupt.o \
+		$(BUILD)/timebase.o $(BUILD)/i2c.o $(BUILD)/i2c_hw.o \
+		$(BUILD)/mavlink_protocol.o $(BUILD)/mavlink_transport.o \
+		$(BUILD)/serial_port.o $(BUILD)/ring_buffer.o $(BUILD)/uart.o \
+		$(I2C_SCAN_OBJECT) $(LDLIBS) -o $@
+	$(SIZE) -B $@
+
+$(I2C_SCAN_BIN): $(I2C_SCAN_ELF)
+	$(OBJCOPY) -O binary $< $@
+
+i2c-scan: check-tools $(I2C_SCAN_BIN)
+	@echo "Built I2C bus scanner image: $(I2C_SCAN_BIN)"
 
 size: $(ELF)
 	$(SIZE) -B $(ELF)
@@ -277,6 +306,9 @@ $(HOST_UBX_TEST): $(TEST_DIR)/test_ubx_protocol.c src/ubx_protocol.c include/ubx
 $(HOST_GPS_TEST): $(TEST_DIR)/test_gps_service.c src/gps_service.c src/ubx_protocol.c include/gps_service.h include/ubx_protocol.h include/serial_port.h include/board_config.h include/layer1/gps_sample.h | $(HOST_BUILD)
 	$(HOST_CC) $(HOST_CFLAGS) src/ubx_protocol.c src/gps_service.c $(TEST_DIR)/test_gps_service.c -o $@
 
+$(HOST_I2C_TEST): $(TEST_DIR)/test_i2c.c src/i2c.c include/i2c.h include/i2c_hw.h include/timebase.h | $(HOST_BUILD)
+	$(HOST_CC) $(HOST_CFLAGS) src/i2c.c $(TEST_DIR)/test_i2c.c -o $@
+
 test: $(HOST_TESTS) test-python
 	$(HOST_RING_TEST)
 	$(HOST_MAVLINK_TEST)
@@ -284,6 +316,7 @@ test: $(HOST_TESTS) test-python
 	$(HOST_SERIAL_TEST)
 	$(HOST_UBX_TEST)
 	$(HOST_GPS_TEST)
+	$(HOST_I2C_TEST)
 
 test-sanitize:
 	$(MAKE) BUILD="$(BUILD)/sanitize" \
