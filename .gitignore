@@ -1,0 +1,20 @@
+# Firmware outputs
+/build/
+*.o
+*.d
+*.su
+*.elf
+*.bin
+*.map
+
+# Host/Python outputs
+__pycache__/
+*.py[cod]
+/tools/.venv/
+core
+core.*
+
+# Local vendor installations and reference snapshots. These total hundreds of
+# megabytes and must be installed separately, not committed to GitHub.
+/arduino/
+/vega-sdk-master/

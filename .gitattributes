@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+# Generated upstream dependency; exclude it from repository language metrics.
+lib/mavlink/** linguist-vendored
+
+*.S linguist-language=Assembly

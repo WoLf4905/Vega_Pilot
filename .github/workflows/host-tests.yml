@@ -1,0 +1,18 @@
+name: Host tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run strict host tests
+        run: make test
+
+      - name: Run sanitizer tests
+        run: make BUILD=/tmp/vega-sanitize test-sanitize

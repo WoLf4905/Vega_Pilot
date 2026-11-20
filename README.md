@@ -1,0 +1,152 @@
+# ARIES V3 MAVLink firmware
+
+Bare-metal RV32 firmware for the C-DAC ARIES V3 / THEJAS32 platform. The
+current application provides bounded cooperative UART0 RX/TX, periodic
+HEARTBEAT messages, PING responses, and transport diagnostics. It is
+the hardened platform baseline for the planned sensor and navigation layers;
+it is not yet a flight controller.
+
+Project documentation:
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Implementation status and roadmap](docs/STATUS.md)
+- [Testing and qualification](docs/TESTING.md)
+- [Third-party provenance](THIRD_PARTY.md)
+
+## Current hardware configuration
+
+- Target: ARIES V3, RV32I + Zicsr, ILP32, 100 MHz
+- Firmware load address: `0x202000`
+- MAVLink UART: UART0 at 115200 baud
+- GPS: CUAV NEO 3 / u-blox M9N on temporary UART1 mapping
+- Timer0: one-second periodic application tick
+- MAVLink dialect: `common`, MAVLink 2
+
+## Build
+
+Install the VEGA ARIES board package with its GCC 13.2.0 toolchain. The Makefile
+uses a repository-local installation when present, otherwise it falls back to
+`~/.arduino15/packages/vega/tools/riscv32-vega-elf-gcc/002/bin`. Override it
+with `TOOLCHAIN=/path/to/bin` when required. The local Arduino data directory
+is intentionally excluded from Git because it is approximately 441 MB.
+
+```sh
+make
+make size
+make readelf
+```
+
+`make` produces both `build/firmware.elf` and `build/firmware.bin`. Header
+dependencies are tracked automatically. Firmware, heap, and stack must fit in
+the 256 KiB SRAM region or the linker fails.
+
+## Host tests
+
+```sh
+make test
+```
+
+The host suite performs randomized ring-buffer wrap/overflow stress and tests
+the generic three-UART service, MAVLink dispatch and transport, CRC rejection,
+parser reinitialization, UBX framing, NAV-PVT decoding, M9N configuration and
+recovery, bounded processing, handler-table limits, and queue saturation.
+
+## Hardware stress tests
+
+Install host dependencies in a fresh virtual environment:
+
+```sh
+python3 -m venv tools/.venv
+tools/.venv/bin/python -m pip install -r tools/requirements.txt
+```
+
+### Normal MAVLink firmware
+
+After intentionally flashing `firmware.bin` and resetting the board:
+
+```sh
+tools/.venv/bin/python tools/mavlink_stress_test.py \
+  --port /dev/ttyUSB0 --baud 115200 --duration 60 \
+  --ping-rate 20 --corrupt-rate 2 --require-stats
+```
+
+Start with a short run, then progress to higher rates and a 24-hour soak. The
+test sends valid PINGs and deliberately CRC-corrupt frames while verifying
+responses, HEARTBEAT traffic, parser recovery, and firmware diagnostics.
+
+### Raw UART loopback
+
+The raw binary UART test requires the dedicated loopback image; it cannot run
+against the normal MAVLink application.
+
+```sh
+make uart-loopback
+# Deliberately flash build/uart_loopback.bin, then:
+tools/.venv/bin/python tools/uart_stress_test.py \
+  --port /dev/ttyUSB0 --baud 115200 --bytes 1000000
+```
+
+Reflash the normal firmware after loopback testing.
+
+### Three-UART Layer 1 echo image
+
+`make serial-loopback` builds `build/serial_loopback.bin`. It independently
+echoes UART0 at 115200, UART1 at 57600, and UART2 at 115200 through the generic
+serial service. UART1/UART2 testing requires correctly wired 3.3 V USB-UART
+adapters (cross TX/RX and common ground). Do not connect 5 V UART logic.
+
+## CUAV NEO 3 / u-blox M9N GPS
+
+For current hardware bring-up, the Layer 1 GPS service temporarily uses UART1.
+On ARIES V3, connect the NEO 3 UART TX to UART1 RX (`J2_15`), NEO 3 UART RX to
+UART1 TX (`J2_13`), and connect a common ground. The NEO 3 module needs its
+specified 5 V supply, while UART logic must remain 3.3 V. UART2 is temporarily
+reserved for telemetry; the final mapping can be restored in `board_config.h`
+after UART2 wiring is diagnosed.
+
+At every boot the service probes 38400, 115200, 9600, 57600, 230400, and
+460800 baud. It applies RAM-only CFG-VALSET configuration, selects UBX-only
+output, airborne-4g dynamics, and NAV-PVT at 8 Hz, then operates at 115200
+baud. Eight hertz is used because M9N operation above 8 Hz can restrict the
+number of satellites used with all constellations enabled.
+
+Valid NAV-PVT samples are converted into the typed Layer 1 GPS contract and
+forwarded as MAVLink `GPS_RAW_INT` on the currently validated UART0 link.
+
+```sh
+tools/.venv/bin/python tools/read_gps.py \
+  --port /dev/ttyUSB0 --baud 115200 --duration 30
+```
+
+Add `--require-fix` only when the antenna has a clear view of the sky.
+
+## Flashing
+
+There is deliberately no ambiguous default `make flash`: ARIES boot-select
+configuration determines the correct uploader.
+
+```sh
+make flash-vega PORT=/dev/ttyUSB0
+# or
+make flash-xmodem PORT=/dev/ttyUSB0
+```
+
+The Makefile invokes the vendor reset and uploader binaries directly, avoiding
+the bundled wrapper scripts' unconditional `sudo`. Verify the boot-select
+jumper, serial device, and generated image before running either target. If an
+upload remains at `Waiting for Reset`, press the board RESET button once.
+
+## Safety status
+
+This firmware has no state estimator, arming logic, failsafe manager, actuator
+output, hardware watchdog integration, or sensor redundancy. Do not use it to
+control a vehicle until those layers and their hardware qualification tests
+are complete.
+
+## Repository note
+
+`arduino/`, `tools/.venv/`, `build/`, and `vega-sdk-master/` are local
+installations or generated artifacts and are intentionally ignored. Do not
+force-add them to Git. The generated MAVLink headers in `lib/mavlink/` remain
+vendored and their pinned upstream revision is recorded in
+`lib/mavlink/UPSTREAM_REVISION.txt`.
