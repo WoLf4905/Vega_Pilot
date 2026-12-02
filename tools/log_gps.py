@@ -6,7 +6,8 @@ Each run writes:
   summary.json  timing, fix, accuracy, diagnostics, thresholds, verdict
 
 The same command is used for the indoor baseline (no fix expected) and for the
-open-sky validation run (add --require-fix).
+open-sky validation run (add --require-fix). A capture that is interrupted with
+Ctrl+C is written for inspection but always fails validation.
 """
 
 from __future__ import annotations
@@ -351,6 +352,8 @@ def summarize(
             )
 
     failures: list[str] = []
+    if interrupted:
+        failures.append("capture was interrupted before the requested duration")
     if not samples:
         failures.append("no GPS_RAW_INT messages received")
     if not diagnostics.seen_running:

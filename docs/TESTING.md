@@ -99,8 +99,9 @@ tools/.venv/bin/python tools/log_gps.py \
 Default open-sky gates when `--require-fix` is used: at least one 3D-or-better
 fix, first fix within 120 s, median satellites at least 6, 95th-percentile
 horizontal accuracy at most 5 m, output rate at least 7 Hz, and 95th-percentile
-interval at most 300 ms. Always enforced: `GPS_STATE` must reach RUNNING,
-`GPS_CRC` and `GPS_ERR` must be zero, and `GPS_RX` must be non-zero.
+interval at most 300 ms. Always enforced: the capture must run to completion
+without Ctrl+C, `GPS_STATE` must reach RUNNING, `GPS_CRC` and `GPS_ERR` must be
+zero, and `GPS_RX` must be non-zero.
 
 Interpretation:
 
