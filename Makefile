@@ -49,10 +49,17 @@ DEPS        = $(OBJECTS:.o=.d)
 
 OPTIMIZATION ?= -Os
 
+# Serial role mapping. Defaults match the current bring-up harness; override
+# on the command line to test the final airframe mapping without editing files.
+GPS_UART ?= UART_1
+TELEMETRY_UART ?= UART_2
+
 CPPFLAGS = \
 	-I$(INCLUDE_DIR) \
 	-isystem lib/mavlink \
-	-include sys/cdefs.h
+	-include sys/cdefs.h \
+	-DBOARD_GPS_UART=$(GPS_UART) \
+	-DBOARD_TELEMETRY_UART=$(TELEMETRY_UART)
 
 ASCPPFLAGS = \
 	-I$(INCLUDE_DIR) \
@@ -157,7 +164,7 @@ VEGA_UART_RESET  = $(VEGA_XMODEM_DIR)/reset
 
 .PHONY: all check-tools clean flash flash-vega flash-xmodem size \
 	disassemble symbols readelf test test-sanitize test-python uart-loopback \
-	mavlink-polling-test serial-loopback i2c-scan
+	mavlink-polling-test serial-loopback i2c-scan gps-uart2
 
 all: check-tools $(ELF) $(BIN)
 
@@ -254,6 +261,13 @@ $(I2C_SCAN_BIN): $(I2C_SCAN_ELF)
 
 i2c-scan: check-tools $(I2C_SCAN_BIN)
 	@echo "Built I2C bus scanner image: $(I2C_SCAN_BIN)"
+
+# Diagnostic build for the final airframe mapping. The default firmware keeps
+# GPS on UART1; this image moves it to UART2 without editing board_config.h.
+gps-uart2:
+	$(MAKE) BUILD=build/gps_uart2 PROJECT=firmware_gps_uart2 \
+		GPS_UART=UART_2 TELEMETRY_UART=UART_1
+	@echo "Built UART2 GPS image: build/gps_uart2/firmware_gps_uart2.bin"
 
 size: $(ELF)
 	$(SIZE) -B $(ELF)

@@ -148,6 +148,20 @@ tools/.venv/bin/python tools/log_gps.py \
 `summary.json` into `docs/validation/` if a run should be retained as a formal
 validation record.
 
+### Testing the final UART2 GPS mapping
+
+The default firmware keeps GPS on UART1. To test a GPS wired to UART2 without
+editing `board_config.h`:
+
+```sh
+make gps-uart2
+# deliberately flash build/gps_uart2/firmware_gps_uart2.bin
+tools/.venv/bin/python tools/read_gps.py --duration 30
+```
+
+If `GPS_RX` stays at zero on both mappings, the problem is before the UART:
+GPS power, ground, or the GPS TX-to-ARIES RX wire.
+
 ## I2C bus foundation
 
 Layer 1 now has a timeout-bounded controller for I2C0 and I2C1. Both buses use
