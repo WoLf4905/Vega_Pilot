@@ -46,3 +46,19 @@ The 50 Hz run raised `MAV_CRC` from 3 to 20 and lost 23 responses.
   are over-the-air effects, not ARIES UART errors.
 - Telemetry scheduling should be budgeted at or below the qualified 20 Hz
   round-trip rate until the radio air speed or RF environment is improved.
+
+## Live logger bench validation
+
+`tools/live_telemetry.py` was exercised against the same link on 2026-12-02:
+
+- 60 s strict run: 600/600 PING responses, 440/440 GPS samples across 11
+  firmware statistics windows, zero sequence gaps, zero bad frames, and zero
+  new UART/CRC counters.
+- A preceding 60 s strict run detected one lost PING and one new `MAV_CRC`,
+  consistent with a single over-the-air corruption. The clean rerun confirmed
+  it was transient.
+- 23 s no-fix run: 200/200 PING responses, 160/160 GPS samples, zero bad
+  frames.
+
+`RADIO_STATUS` was absent because the SiK radios are not configured to emit
+it. PING loss and board sequence gaps do not depend on radio-status messages.
