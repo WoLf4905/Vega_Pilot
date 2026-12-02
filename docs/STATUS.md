@@ -24,6 +24,8 @@
 - Bounded MAVLink parser and handler table
 - MAVLink 1 and 2 parsing
 - HEARTBEAT, PING, diagnostics, and GPS_RAW_INT
+- UART2 SiK telemetry link at 57600 baud
+- 20 Hz full-duplex PING with 8 Hz GPS, zero loss and zero new CRC errors
 
 ### GPS
 
@@ -41,9 +43,10 @@
 
 ## Current hardware mapping
 
-UART1 is temporarily used for GPS because UART2 wiring did not produce data.
-UART0 remains the test MAVLink link. UART2 is temporarily reserved for the
-telemetry radio. The final mapping will swap UART1/UART2.
+UART1 is temporarily used for GPS. UART0 remains the default MAVLink link. A
+separate bring-up image moves MAVLink to UART2 at 57600 for the SiK telemetry
+radio; that link is qualified at 20 Hz full-duplex with 8 Hz GPS. The final
+mapping will swap UART1/UART2.
 
 ## Host-validated, hardware pending
 

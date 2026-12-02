@@ -101,8 +101,11 @@ tools/.venv/bin/python tools/mavlink_stress_test.py \
 Replace `/dev/ttyUSB1` with the laptop radio's port. A clean run reports zero
 missing PING responses, zero bad frames, and zero `RX_OVFL`, `RX_ERROR`, or
 `TX_FULL` counters. The UART2 image keeps GPS on UART1, so `--require-gps` also
-checks that GPS traffic and telemetry coexist on the radio link. Reflash
-`firmware.bin` to return MAVLink to UART0.
+checks that GPS traffic and telemetry coexist on the radio link. The link is
+qualified at 20 Hz full-duplex with 8 Hz GPS and zero loss/new CRC errors; 50 Hz
+exceeds the SiK link's reliable capacity. See
+[the telemetry validation record](docs/validation/telemetry_uart2_sik.md).
+Reflash `firmware.bin` to return MAVLink to UART0.
 
 ### Raw UART loopback
 

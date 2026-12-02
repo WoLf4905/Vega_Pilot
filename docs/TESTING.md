@@ -101,8 +101,9 @@ tools/.venv/bin/python tools/mavlink_stress_test.py \
 
 Pass criteria: every PING response returned, no bad MAVLink frames, at least
 one HEARTBEAT and one statistics set, concurrent `GPS_RAW_INT` traffic, and
-`RX_OVFL=0`, `RX_ERROR=0`, `TX_FULL=0`. Start at 20 PING/s and increase only
-after a clean run. Reflash `firmware.bin` to return MAVLink to UART0.
+`RX_OVFL=0`, `RX_ERROR=0`, `TX_FULL=0`. The link is qualified at 20 Hz
+full-duplex with 8 Hz GPS and zero loss/new CRC errors; 50 Hz exceeds the SiK
+link's reliable capacity. Reflash `firmware.bin` to return MAVLink to UART0.
 
 ## GPS capture and validation procedure
 
