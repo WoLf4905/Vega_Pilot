@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Verify UART2 u-blox configuration and MAVLink GPS_RAW_INT output."""
+"""Verify u-blox configuration and MAVLink GPS_RAW_INT output."""
 
 import argparse
 import statistics
@@ -134,9 +134,9 @@ def run(args: argparse.Namespace) -> int:
     if stats.get("GPS_CRC", 0) != 0:
         failures.append(f"GPS parser reported {stats['GPS_CRC']} CRC errors")
     if stats.get("GPS_RX") == 0:
-        failures.append("UART2 received zero bytes; check GPS power and TX/RX wiring")
+        failures.append("GPS UART received zero bytes; check GPS power and TX/RX wiring")
     if stats.get("GPS_ERR", 0) != 0:
-        failures.append(f"UART2 reported {stats['GPS_ERR']} line errors")
+        failures.append(f"GPS UART reported {stats['GPS_ERR']} line errors")
     if args.require_fix and fix_count == 0:
         failures.append("no 3D-or-better GPS fix received")
 

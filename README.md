@@ -123,6 +123,31 @@ tools/.venv/bin/python tools/read_gps.py \
 
 Add `--require-fix` only when the antenna has a clear view of the sky.
 
+For repeatable validation, use the capture tool. It writes every sample to
+`logs/gps/<timestamp>/samples.csv` plus a `summary.json` containing timing,
+fix, accuracy, stationary-drift, diagnostics, thresholds, and the verdict.
+
+Indoor baseline, where no fix is expected:
+
+```sh
+tools/.venv/bin/python tools/log_gps.py \
+  --port /dev/ttyUSB0 --duration 60 \
+  --output logs/gps/indoor-baseline
+```
+
+Open-sky validation with fix and accuracy gates:
+
+```sh
+tools/.venv/bin/python tools/log_gps.py \
+  --port /dev/ttyUSB0 --duration 600 --require-fix \
+  --min-sats 8 --max-hacc-m 3 \
+  --output logs/gps/open-sky-01
+```
+
+`/logs/` is ignored by Git because it contains raw captures. Copy a compact
+`summary.json` into `docs/validation/` if a run should be retained as a formal
+validation record.
+
 ## I2C bus foundation
 
 Layer 1 now has a timeout-bounded controller for I2C0 and I2C1. Both buses use

@@ -73,6 +73,50 @@ UART errors: 0
 The indoor GPS test had no fix. Outdoor fix, accuracy, reacquisition, antenna
 disconnect, and RF interference tests remain.
 
+## GPS capture and validation procedure
+
+The same logger is used for the indoor baseline and the open-sky qualification.
+It stores one CSV row per `GPS_RAW_INT` message and a JSON summary with timing,
+fix, accuracy, stationary drift, diagnostics, thresholds, and the verdict.
+
+Indoor baseline (no fix expected):
+
+```sh
+tools/.venv/bin/python tools/log_gps.py \
+  --port /dev/ttyUSB0 --duration 60 \
+  --output logs/gps/indoor-baseline
+```
+
+Open-sky run:
+
+```sh
+tools/.venv/bin/python tools/log_gps.py \
+  --port /dev/ttyUSB0 --duration 600 --require-fix \
+  --min-sats 8 --max-hacc-m 3 \
+  --output logs/gps/open-sky-01
+```
+
+Default open-sky gates when `--require-fix` is used: at least one 3D-or-better
+fix, first fix within 120 s, median satellites at least 6, 95th-percentile
+horizontal accuracy at most 5 m, output rate at least 7 Hz, and 95th-percentile
+interval at most 300 ms. Always enforced: `GPS_STATE` must reach RUNNING,
+`GPS_CRC` and `GPS_ERR` must be zero, and `GPS_RX` must be non-zero.
+
+Interpretation:
+
+| Observation | Meaning |
+|---|---|
+| `GPS_STATE` never 8 | configuration/baud/wiring problem |
+| `GPS_RX=0` | no UART data; power or TX/RX wiring |
+| `GPS_CRC>0` | corrupted UBX frames; baud/level/noise |
+| no fix indoors | expected |
+| fix but low satellites | antenna placement or sky obstruction |
+| high `p95_h_acc_m` | multipath, poor antenna, or interference |
+| large stationary drift | multipath or unstable position solution |
+
+Keep indoor and open-sky captures separate. Commit only a compact summary JSON
+to `docs/validation/` when a run is accepted; raw CSV stays in ignored `logs/`.
+
 ## I2C scanner procedure
 
 ```sh
@@ -98,6 +142,7 @@ then reflash `build/firmware.bin`.
 | `mavlink_stress_test.py` | Full-duplex valid/corrupt traffic stress |
 | `read_transport_stats.py` | Firmware diagnostics |
 | `read_gps.py` | GPS state/rate/fix validation |
+| `log_gps.py` | GPS CSV capture, stored summary, and pass/fail gates |
 | `scan_i2c.py` | I2C scanner result display and required-device check |
 | `uart_stress_test.py` | Raw binary echo test image |
 
