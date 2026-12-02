@@ -26,6 +26,8 @@
 - HEARTBEAT, PING, diagnostics, and GPS_RAW_INT
 - UART2 SiK telemetry link at 57600 baud
 - 20 Hz full-duplex PING with 8 Hz GPS, zero loss and zero new CRC errors
+- Live GPS/link logger with PING, sequence-gap, GPS-delivery, UART-delta, and
+  radio-status logging
 
 ### GPS
 

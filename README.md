@@ -107,6 +107,64 @@ exceeds the SiK link's reliable capacity. See
 [the telemetry validation record](docs/validation/telemetry_uart2_sik.md).
 Reflash `firmware.bin` to return MAVLink to UART0.
 
+### Live outdoor GPS and link-quality logging
+
+For an outdoor run, put the ARIES, GPS, and SiK radio on the power bank, keep
+the paired radio on the laptop, and run the live logger. It prints one GPS and
+link-quality line per second and writes every sample and counter to disk:
+
+```sh
+tools/.venv/bin/python tools/live_telemetry.py \
+  --port /dev/ttyUSB1 --baud 57600 \
+  --ping-rate 10 --require-fix \
+  --label open-sky-powerbank
+```
+
+Press Ctrl+C to stop and write the summary. For an unattended run, add
+`--duration 1800` (seconds). Replace `/dev/ttyUSB1` with the laptop radio's
+port; `ls -l /dev/serial/by-id/` shows the stable name.
+
+The output directory defaults to `logs/telemetry/<UTC timestamp>/`:
+
+| File | Contents |
+|---|---|
+| `gps.csv` | Every `GPS_RAW_INT`: fix, satellites, position, altitude, accuracy, speed, interval |
+| `link.csv` | One row per second: GPS rate/age, PING loss and RTT, board sequence gaps, host packets/bytes, firmware UART deltas, radio RSSI/noise/txbuf |
+| `stats.csv` | Every five-second firmware statistics snapshot |
+| `summary.json` | Totals, loss percentages, firmware counter deltas, GPS delivery ratio, thresholds, and pass/fail verdict |
+
+The logger measures four independent things:
+
+- **PING loss** — full round trip over the radio, both directions.
+- **Board MAVLink sequence loss** — missing frames in the board-to-laptop stream.
+- **GPS delivery** — firmware `GPS_PVT` count versus received `GPS_RAW_INT`.
+- **UART health** — `RX_ERROR`, `RX_OVFL`, `TX_FULL`, `MAV_CRC`, `GPS_CRC`, and
+  `GPS_ERR` deltas from the board's cumulative counters.
+
+`RADIO -` means the SiK radio is not emitting `RADIO_STATUS`; the PING,
+sequence, GPS-delivery, and UART metrics still work. To log RSSI/noise, enable
+MAVLink reporting (`MAVLINK=1`) in both SiK radio configurations.
+
+A single over-the-air corruption can appear as one lost PING plus one new
+`MAV_CRC`. Rerun or inspect the timestamp in `link.csv` before treating it as a
+link fault; a clean rerun confirms it was transient.
+
+Default gates allow up to 1% loss. For a strict qualification run use:
+
+```sh
+tools/.venv/bin/python tools/live_telemetry.py \
+  --port /dev/ttyUSB1 --baud 57600 \
+  --ping-rate 10 --require-fix \
+  --max-loss-percent 0 --max-seq-loss-percent 0 \
+  --max-gps-loss-percent 0 --max-bad-data 0 \
+  --label open-sky-strict
+```
+
+If the summary fails, inspect `link.csv` first. Radio RSSI/noise and PING loss
+point to the RF path; non-zero firmware UART deltas point to the ARIES serial
+path; GPS delivery loss with clean PINGs points to the board's telemetry
+scheduling or queueing.
+
 ### Raw UART loopback
 
 The raw binary UART test requires the dedicated loopback image; it cannot run

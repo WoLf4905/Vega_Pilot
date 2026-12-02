@@ -105,6 +105,49 @@ one HEARTBEAT and one statistics set, concurrent `GPS_RAW_INT` traffic, and
 full-duplex with 8 Hz GPS and zero loss/new CRC errors; 50 Hz exceeds the SiK
 link's reliable capacity. Reflash `firmware.bin` to return MAVLink to UART0.
 
+### Live outdoor logging
+
+Use the live logger when the board is outside on a power bank and the laptop
+radio is indoors. It prints one line per second and records every GPS sample,
+link sample, firmware statistics snapshot, and a JSON verdict:
+
+```sh
+tools/.venv/bin/python tools/live_telemetry.py \
+  --port /dev/ttyUSB1 --baud 57600 \
+  --ping-rate 10 --require-fix \
+  --label open-sky-powerbank
+```
+
+Stop with Ctrl+C, or add `--duration 1800` for an unattended run. The tool
+writes `gps.csv`, `link.csv`, `stats.csv`, and `summary.json` under
+`logs/telemetry/<UTC timestamp>/`.
+
+Quality is reported independently as:
+
+| Metric | Source | Meaning |
+|---|---|---|
+| PING loss | Host PING round trips | Loss in either direction over the radio |
+| Board sequence loss | Board MAVLink 8-bit sequence | Missing board-to-host frames |
+| GPS delivery loss | Firmware `GPS_PVT` delta vs host `GPS_RAW_INT` | GPS samples generated but not received |
+| UART deltas | Firmware `NAMED_VALUE_INT` counters | ARIES UART errors, overflows, or queue pressure |
+| Radio status | SiK `RADIO_STATUS` | RSSI, noise, remote RSSI, TX buffer |
+
+`RADIO -` means the SiK radio is not emitting `RADIO_STATUS`. Enable MAVLink
+reporting (`MAVLINK=1`) on both radios if RSSI/noise is wanted; the loss,
+sequence, GPS-delivery, and UART gates do not depend on it.
+
+The CSV arrival-gap estimate is informational only: USB and radio batching can
+stretch a normal 8 Hz interval to 200-300 ms without losing a sample. Firmware
+`GPS_PVT` versus host `GPS_RAW_INT` is the authoritative GPS delivery gate.
+
+Default loss gates are 1% and the final GPS sample must be no more than 2 s old
+(`--max-gps-age-ms`). A strict run uses
+`--max-loss-percent 0 --max-seq-loss-percent 0 --max-gps-loss-percent 0
+--max-bad-data 0`. The summary fails if the board resets, if fewer than two
+five-second statistics snapshots were captured, or if any firmware UART/CRC
+counter increased. At least 15 seconds of runtime is recommended so there are
+enough statistics snapshots to measure GPS delivery.
+
 ## GPS capture and validation procedure
 
 The same logger is used for the indoor baseline and the open-sky qualification.
@@ -173,6 +216,7 @@ then reflash `build/firmware.bin`.
 | `read_heartbeat.py` | Heartbeat timing/source validation |
 | `mavlink_ping_test.py` | One addressed round trip |
 | `mavlink_stress_test.py` | Full-duplex valid/corrupt traffic stress |
+| `live_telemetry.py` | Live GPS, PING, sequence, UART, and radio-quality logging |
 | `read_transport_stats.py` | Firmware diagnostics |
 | `read_gps.py` | GPS state/rate/fix validation |
 | `log_gps.py` | GPS CSV capture, stored summary, and pass/fail gates |
