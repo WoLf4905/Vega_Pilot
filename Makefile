@@ -154,6 +154,11 @@ I2C_SCAN_ELF    = $(BUILD)/i2c_scan.elf
 I2C_SCAN_BIN    = $(BUILD)/i2c_scan.bin
 I2C_SCAN_MAP    = $(BUILD)/i2c_scan.map
 
+UART1_LOOP_OBJECT = $(BUILD)/test_uart1_loopback_main.o
+UART1_LOOP_ELF    = $(BUILD)/uart1_loopback.elf
+UART1_LOOP_BIN    = $(BUILD)/uart1_loopback.bin
+UART1_LOOP_MAP    = $(BUILD)/uart1_loopback.map
+
 PORT ?= /dev/ttyUSB0
 VEGA_FLASHER_DIR = $(CURDIR)/arduino/packages/vega/tools/vegaflasher/002
 VEGA_XMODEM_DIR  = $(CURDIR)/arduino/packages/vega/tools/vegaxmodem/002
@@ -164,7 +169,7 @@ VEGA_UART_RESET  = $(VEGA_XMODEM_DIR)/reset
 
 .PHONY: all check-tools clean flash flash-vega flash-xmodem size \
 	disassemble symbols readelf test test-sanitize test-python uart-loopback \
-	mavlink-polling-test serial-loopback i2c-scan gps-uart2
+	mavlink-polling-test serial-loopback i2c-scan gps-uart2 uart1-loopback
 
 all: check-tools $(ELF) $(BIN)
 
@@ -191,6 +196,9 @@ $(SERIAL_LOOPBACK_OBJECT): tests/target/serial_loopback_main.c include/serial_po
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 $(I2C_SCAN_OBJECT): tests/target/i2c_scan_main.c include/i2c.h include/mavlink_protocol.h include/mavlink_transport.h | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(UART1_LOOP_OBJECT): tests/target/uart1_loopback_main.c include/uart.h include/mavlink_protocol.h include/mavlink_transport.h | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 $(ELF): $(OBJECTS) $(LINKER) | $(BUILD)
@@ -261,6 +269,25 @@ $(I2C_SCAN_BIN): $(I2C_SCAN_ELF)
 
 i2c-scan: check-tools $(I2C_SCAN_BIN)
 	@echo "Built I2C bus scanner image: $(I2C_SCAN_BIN)"
+
+$(UART1_LOOP_ELF): $(BUILD)/interrupt_entry.o $(BUILD)/start.o \
+		$(BUILD)/interrupt.o $(BUILD)/timebase.o $(BUILD)/mavlink_protocol.o \
+		$(BUILD)/mavlink_transport.o $(BUILD)/serial_port.o \
+		$(BUILD)/ring_buffer.o $(BUILD)/uart.o $(UART1_LOOP_OBJECT) \
+		$(LINKER) | $(BUILD)
+	$(CC) $(subst $(MAP),$(UART1_LOOP_MAP),$(LDFLAGS)) \
+		$(BUILD)/interrupt_entry.o $(BUILD)/start.o $(BUILD)/interrupt.o \
+		$(BUILD)/timebase.o $(BUILD)/mavlink_protocol.o \
+		$(BUILD)/mavlink_transport.o $(BUILD)/serial_port.o \
+		$(BUILD)/ring_buffer.o $(BUILD)/uart.o $(UART1_LOOP_OBJECT) \
+		$(LDLIBS) -o $@
+	$(SIZE) -B $@
+
+$(UART1_LOOP_BIN): $(UART1_LOOP_ELF)
+	$(OBJCOPY) -O binary $< $@
+
+uart1-loopback: check-tools $(UART1_LOOP_BIN)
+	@echo "Built UART1 jumper-loopback image: $(UART1_LOOP_BIN)"
 
 # Diagnostic build for the final airframe mapping. The default firmware keeps
 # GPS on UART1; this image moves it to UART2 without editing board_config.h.
