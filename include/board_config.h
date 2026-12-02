@@ -22,7 +22,12 @@
 #define BOARD_GPS_BOOT_BAUD           38400U
 #define BOARD_GPS_OPERATIONAL_BAUD    115200U
 
+#ifndef BOARD_MAVLINK_UART
 #define BOARD_MAVLINK_UART            BOARD_DEBUG_UART
+#endif
+
+#ifndef BOARD_MAVLINK_BAUD
 #define BOARD_MAVLINK_BAUD            BOARD_DEBUG_BAUD
+#endif
 
 #endif /* BOARD_CONFIG_H */

@@ -41,6 +41,7 @@ class Results:
     heartbeats: int = 0
     gps_messages: int = 0
     unexpected_messages: int = 0
+    bad_data: int = 0
     latencies_ms: list[float] = field(default_factory=list)
     stats: dict[str, int] = field(default_factory=dict)
 
@@ -81,6 +82,12 @@ def parse_args() -> argparse.Namespace:
         help="Maximum permitted missing PING responses",
     )
     parser.add_argument(
+        "--max-bad-data",
+        type=int,
+        default=None,
+        help="Fail if more than this many undecodable MAVLink frames are seen",
+    )
+    parser.add_argument(
         "--require-stats",
         action="store_true",
         help="Fail unless NAMED_VALUE_INT statistics are received",
@@ -104,6 +111,8 @@ def parse_args() -> argparse.Namespace:
         parser.error("timeouts must be positive")
     if not 0.0 <= args.max_loss_percent <= 100.0:
         parser.error("--max-loss-percent must be between 0 and 100")
+    if args.max_bad_data is not None and args.max_bad_data < 0:
+        parser.error("--max-bad-data cannot be negative")
 
     return args
 
@@ -147,6 +156,7 @@ def process_message(
     message_type = message.get_type()
 
     if message_type == "BAD_DATA":
+        results.bad_data += 1
         return
 
     if message_type == "HEARTBEAT":
@@ -278,6 +288,7 @@ def run_test(args: argparse.Namespace) -> int:
     print(f"Missing responses:      {missing} ({loss_percent:.3f}%)")
     print(f"Invalid responses:      {results.invalid_responses}")
     print(f"Corrupt frames sent:    {results.corrupt_sent}")
+    print(f"Bad MAVLink frames:     {results.bad_data}")
     print(f"HEARTBEAT messages:     {results.heartbeats}")
     print(f"GPS_RAW_INT messages:   {results.gps_messages}")
 
@@ -302,6 +313,14 @@ def run_test(args: argparse.Namespace) -> int:
         )
     if results.invalid_responses != 0:
         failures.append("invalid PING responses were received")
+    if (
+        args.max_bad_data is not None
+        and results.bad_data > args.max_bad_data
+    ):
+        failures.append(
+            f"{results.bad_data} bad MAVLink frames exceed "
+            f"{args.max_bad_data}"
+        )
     if results.heartbeats == 0:
         failures.append("no board HEARTBEAT was received")
     if args.require_stats and not results.stats:

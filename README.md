@@ -17,7 +17,8 @@ Project documentation:
 
 - Target: ARIES V3, RV32I + Zicsr, ILP32, 100 MHz
 - Firmware load address: `0x202000`
-- MAVLink UART: UART0 at 115200 baud
+- MAVLink UART: UART0 at 115200 baud by default; UART2 at 57600 baud in the
+  telemetry bring-up image
 - GPS: CUAV NEO 3 / u-blox M9N on temporary UART1 mapping
 - IMU: InvenSense MPU6050 planned on I2C0, address `0x68`
 - Magnetometer: IST8310 in the NEO 3 planned on I2C1, address `0x0E`
@@ -76,6 +77,32 @@ tools/.venv/bin/python tools/mavlink_stress_test.py \
 Start with a short run, then progress to higher rates and a 24-hour soak. The
 test sends valid PINGs and deliberately CRC-corrupt frames while verifying
 responses, HEARTBEAT traffic, parser recovery, and firmware diagnostics.
+
+### UART2 SiK telemetry link
+
+Build the bring-up image with MAVLink on UART2 at 57600 while GPS stays on
+UART1:
+
+```sh
+make telemetry-uart2
+# deliberately flash build/telemetry_uart2/firmware_telemetry_uart2.bin
+```
+
+Connect the SiK radio to UART2 (`J5_1`/`J5_2`) and the paired radio to the
+laptop. Confirm both radios use the same net ID and 57600 serial speed, then:
+
+```sh
+tools/.venv/bin/python tools/mavlink_stress_test.py \
+  --port /dev/ttyUSB1 --baud 57600 --duration 60 \
+  --ping-rate 20 --corrupt-rate 0 --require-stats --require-gps \
+  --max-loss-percent 0 --max-bad-data 0
+```
+
+Replace `/dev/ttyUSB1` with the laptop radio's port. A clean run reports zero
+missing PING responses, zero bad frames, and zero `RX_OVFL`, `RX_ERROR`, or
+`TX_FULL` counters. The UART2 image keeps GPS on UART1, so `--require-gps` also
+checks that GPS traffic and telemetry coexist on the radio link. Reflash
+`firmware.bin` to return MAVLink to UART0.
 
 ### Raw UART loopback
 

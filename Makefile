@@ -53,13 +53,17 @@ OPTIMIZATION ?= -Os
 # on the command line to test the final airframe mapping without editing files.
 GPS_UART ?= UART_1
 TELEMETRY_UART ?= UART_2
+MAVLINK_UART ?= UART_0
+MAVLINK_BAUD ?= 115200
 
 CPPFLAGS = \
 	-I$(INCLUDE_DIR) \
 	-isystem lib/mavlink \
 	-include sys/cdefs.h \
 	-DBOARD_GPS_UART=$(GPS_UART) \
-	-DBOARD_TELEMETRY_UART=$(TELEMETRY_UART)
+	-DBOARD_TELEMETRY_UART=$(TELEMETRY_UART) \
+	-DBOARD_MAVLINK_UART=$(MAVLINK_UART) \
+	-DBOARD_MAVLINK_BAUD=$(MAVLINK_BAUD)
 
 ASCPPFLAGS = \
 	-I$(INCLUDE_DIR) \
@@ -169,7 +173,8 @@ VEGA_UART_RESET  = $(VEGA_XMODEM_DIR)/reset
 
 .PHONY: all check-tools clean flash flash-vega flash-xmodem size \
 	disassemble symbols readelf test test-sanitize test-python uart-loopback \
-	mavlink-polling-test serial-loopback i2c-scan gps-uart2 uart1-loopback
+	mavlink-polling-test serial-loopback i2c-scan gps-uart2 uart1-loopback \
+	telemetry-uart2
 
 all: check-tools $(ELF) $(BIN)
 
@@ -295,6 +300,13 @@ gps-uart2:
 	$(MAKE) BUILD=build/gps_uart2 PROJECT=firmware_gps_uart2 \
 		GPS_UART=UART_2 TELEMETRY_UART=UART_1
 	@echo "Built UART2 GPS image: build/gps_uart2/firmware_gps_uart2.bin"
+
+# Bring-up image with the SiK telemetry radio on UART2 at 57600. GPS stays on
+# UART1, so the telemetry link carries HEARTBEAT, GPS_RAW_INT, and diagnostics.
+telemetry-uart2:
+	$(MAKE) BUILD=build/telemetry_uart2 PROJECT=firmware_telemetry_uart2 \
+		MAVLINK_UART=UART_2 MAVLINK_BAUD=57600
+	@echo "Built UART2 telemetry image: build/telemetry_uart2/firmware_telemetry_uart2.bin"
 
 size: $(ELF)
 	$(SIZE) -B $(ELF)

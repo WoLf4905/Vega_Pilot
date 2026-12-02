@@ -73,6 +73,37 @@ UART errors: 0
 The indoor GPS test had no fix. Outdoor fix, accuracy, reacquisition, antenna
 disconnect, and RF interference tests remain.
 
+## UART2 SiK telemetry qualification
+
+Build the bring-up image and flash it deliberately:
+
+```sh
+make telemetry-uart2
+# flash build/telemetry_uart2/firmware_telemetry_uart2.bin
+```
+
+This keeps GPS on UART1 and moves MAVLink to UART2 at 57600 baud. Connect the
+paired SiK radios, confirm both use the same net ID and 57600 serial speed, and
+identify the laptop radio's port:
+
+```sh
+ls -l /dev/serial/by-id/
+```
+
+Run the full-duplex test:
+
+```sh
+tools/.venv/bin/python tools/mavlink_stress_test.py \
+  --port /dev/ttyUSB1 --baud 57600 --duration 60 \
+  --ping-rate 20 --corrupt-rate 0 --require-stats --require-gps \
+  --max-loss-percent 0 --max-bad-data 0
+```
+
+Pass criteria: every PING response returned, no bad MAVLink frames, at least
+one HEARTBEAT and one statistics set, concurrent `GPS_RAW_INT` traffic, and
+`RX_OVFL=0`, `RX_ERROR=0`, `TX_FULL=0`. Start at 20 PING/s and increase only
+after a clean run. Reflash `firmware.bin` to return MAVLink to UART0.
+
 ## GPS capture and validation procedure
 
 The same logger is used for the indoor baseline and the open-sky qualification.
