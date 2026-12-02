@@ -1,0 +1,56 @@
+{
+  "accuracy": {
+    "max_h_acc_m": 8.307,
+    "median_h_acc_m": 5.301,
+    "p95_h_acc_m": 7.705
+  },
+  "baud": 115200,
+  "counts": {
+    "fix_type_histogram": {
+      "3": 366
+    },
+    "fixed_3d_or_better": 366,
+    "gps_raw_int": 366
+  },
+  "diagnostics": {
+    "GPS_BAUD": 115200,
+    "GPS_CRC": 0,
+    "GPS_ERR": 0,
+    "GPS_PVT": 326,
+    "GPS_RX": 45979,
+    "GPS_STATE": 8,
+    "GPS_TO": 4
+  },
+  "duration_s": 60.0,
+  "fix": {
+    "first_fix_elapsed_s": 14.267,
+    "max_satellites": 11.0,
+    "median_satellites": 9.0,
+    "min_satellites": 8.0
+  },
+  "interrupted": false,
+  "port": "/dev/ttyUSB0",
+  "require_fix": false,
+  "started_utc": "2026-12-02T07:42:16.206+00:00",
+  "stationary": {
+    "max_distance_from_first_fix_m": 7.13,
+    "path_length_m": 25.42
+  },
+  "thresholds": {
+    "max_hacc_m": 5.0,
+    "max_interval_ms": 300.0,
+    "max_time_to_first_fix_s": 120.0,
+    "min_rate_hz": 7.0,
+    "min_sats": 6.0
+  },
+  "timing": {
+    "max_interval_ms": 148.3,
+    "mean_interval_ms": 124.974,
+    "p95_interval_ms": 131.765,
+    "rate_hz": 8.002
+  },
+  "validation": {
+    "failures": [],
+    "passed": true
+  }
+}

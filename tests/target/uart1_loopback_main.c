@@ -18,7 +18,7 @@
 #define UART0_BAUD              115200U
 #define UART1_BAUD              115200U
 #define BURST_INTERVAL_US       500000ULL
-#define BURST_TIMEOUT_US        10000ULL
+#define BYTE_TIMEOUT_US         5000ULL
 #define STATS_INTERVAL_US       2000000ULL
 #define HEARTBEAT_INTERVAL_US   1000000ULL
 
@@ -97,36 +97,40 @@ static void send_status(const char *text)
 
 static void run_burst(void)
 {
-    uint8_t received = 0U;
     uint8_t byte;
-    uint64_t deadline;
 
-    uart_write(UART_1, pattern, (uint32_t)sizeof(pattern));
-    tx_bytes += (uint32_t)sizeof(pattern);
-
-    deadline = timebase_micros() + BURST_TIMEOUT_US;
-
-    while (received < sizeof(pattern) && timebase_micros() < deadline)
-    {
-        if (uart_read_byte(UART_1, &byte) == 1)
-        {
-            rx_bytes++;
-            if (byte == pattern[received])
-            {
-                matches++;
-            }
-            else
-            {
-                mismatches++;
-            }
-            received++;
-        }
-    }
-
-    /* Discard late bytes so they cannot poison the next burst. */
+    /* The VEGA UART has a single-byte receive register. Send one byte at a
+     * time so the loopback byte cannot be overwritten before it is read. */
     while (uart_read_byte(UART_1, &byte) == 1)
     {
         stale_bytes++;
+    }
+
+    for (uint32_t i = 0U; i < sizeof(pattern); ++i)
+    {
+        uint64_t deadline;
+
+        uart_write_byte(UART_1, pattern[i]);
+        tx_bytes++;
+
+        deadline = timebase_micros() + BYTE_TIMEOUT_US;
+
+        while (timebase_micros() < deadline)
+        {
+            if (uart_read_byte(UART_1, &byte) == 1)
+            {
+                rx_bytes++;
+                if (byte == pattern[i])
+                {
+                    matches++;
+                }
+                else
+                {
+                    mismatches++;
+                }
+                break;
+            }
+        }
     }
 }
 
